@@ -1,0 +1,22 @@
+{
+  "name": "kurt27uygulamam7ppse7o",
+  "version": "1.4.0",
+  "private": true,
+  "description": "Kurt27 Uygulamam — Kurt27 Studio v1.4 ile üretildi",
+  "scripts": {
+    "build": "echo 'Web assets ready in www/'",
+    "cap:sync": "npx cap sync android",
+    "android:debug": "cd android && ./gradlew assembleDebug"
+  },
+  "dependencies": {
+    "@capacitor/core": "^6.1.2",
+    "@capacitor/filesystem": "^6.0.1",
+    "@capacitor/share": "^6.0.2",
+    "@capacitor/local-notifications": "^6.1.0",
+    "@capacitor/camera": "^6.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.1.2",
+    "@capacitor/android": "^6.1.2"
+  }
+}

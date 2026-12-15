@@ -1,0 +1,10 @@
+{
+  "id": "com.kurt27.kurt27_uygulamam_7ppse7o",
+  "version": "1.4.0",
+  "vendor": "Kurt27 Studio",
+  "type": "web",
+  "main": "index.html",
+  "title": "Kurt27 Uygulamam",
+  "icon": "icon.png",
+  "largeIcon": "largeIcon.png"
+}

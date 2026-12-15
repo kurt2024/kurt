@@ -1,0 +1,128 @@
+name: Kurt27 Android APK Derleyici
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Depoyu İndir
+        uses: actions/checkout@v4
+
+      - name: Node.js 20 Kur
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Java JDK 17 Kur
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Sistem Android SDK Lisanslarını Onayla
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          if [ -n "$SDK_ROOT" ] && [ -d "$SDK_ROOT/cmdline-tools/latest/bin" ]; then
+            yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+          fi
+
+      - name: Bağımlılıkları Yükle (npm ci / npm install fallback) & Android Senkronize Et
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci --no-audit --no-fund || npm install --no-audit --no-fund
+          else
+            npm install --no-audit --no-fund
+          fi
+          rm -rf android
+          npx cap add android
+          npx cap sync android
+
+      - name: AndroidManifest İzinlerini, Kimliği, İkonu & Sürüm Kodunu Doğrula
+        run: |
+          python3 - << 'EOF'
+          import os, re, json, shutil
+
+          with open("capacitor.config.json", "r", encoding="utf-8") as f:
+              cfg = json.load(f)
+          app_id = cfg.get("appId", "com.kurt27.uygulama")
+          app_name = cfg.get("appName", "Kurt27 Uygulamam")
+
+          icon_src = "icon.png" if os.path.exists("icon.png") else ("www/icon.png" if os.path.exists("www/icon.png") else "")
+          res_dir = "android/app/src/main/res"
+          if icon_src and os.path.isdir(res_dir):
+              anydpi_dir = os.path.join(res_dir, "mipmap-anydpi-v26")
+              if os.path.isdir(anydpi_dir):
+                  shutil.rmtree(anydpi_dir, ignore_errors=True)
+              for d in ["mipmap-mdpi", "mipmap-hdpi", "mipmap-xhdpi", "mipmap-xxhdpi", "mipmap-xxxhdpi"]:
+                  target_dir = os.path.join(res_dir, d)
+                  os.makedirs(target_dir, exist_ok=True)
+                  shutil.copyfile(icon_src, os.path.join(target_dir, "ic_launcher.png"))
+                  shutil.copyfile(icon_src, os.path.join(target_dir, "ic_launcher_round.png"))
+                  shutil.copyfile(icon_src, os.path.join(target_dir, "ic_launcher_foreground.png"))
+
+          manifest_path = "android/app/src/main/AndroidManifest.xml"
+          if os.path.exists(manifest_path):
+              with open(manifest_path, "r", encoding="utf-8") as f:
+                  content = f.read()
+              permissions = [
+                  "android.permission.INTERNET",
+                  "android.permission.CAMERA",
+                  "android.permission.ACCESS_FINE_LOCATION",
+                  "android.permission.ACCESS_COARSE_LOCATION",
+                  "android.permission.READ_MEDIA_IMAGES",
+                  "android.permission.READ_EXTERNAL_STORAGE",
+                  "android.permission.WRITE_EXTERNAL_STORAGE",
+                  "android.permission.RECORD_AUDIO",
+                  "android.permission.POST_NOTIFICATIONS",
+                  "android.permission.SCHEDULE_EXACT_ALARM"
+              ]
+              inject = []
+              for perm in permissions:
+                  if perm not in content:
+                      inject.append(f'    <uses-permission android:name="{perm}" />')
+              if inject and "<application" in content:
+                  content = content.replace("<application", "\n".join(inject) + "\n\n    <application", 1)
+                  with open(manifest_path, "w", encoding="utf-8") as f:
+                      f.write(content)
+
+          for gradle_path in ["android/app/build.gradle", "android/app/build.gradle.kts"]:
+              if os.path.exists(gradle_path):
+                  with open(gradle_path, "r", encoding="utf-8") as f:
+                      g = f.read()
+                  g = re.sub(r'applicationId\s*=\s*"[^"]+"', f'applicationId = "{app_id}"', g, count=1)
+                  g = re.sub(r'applicationId\s+"[^"]+"', f'applicationId "{app_id}"', g, count=1)
+                  g = re.sub(r'versionCode\s*=\s*\d+', 'versionCode = 10400', g, count=1)
+                  g = re.sub(r'versionCode\s+\d+', 'versionCode 10400', g, count=1)
+                  g = re.sub(r'versionName\s*=\s*"[^"]+"', 'versionName = "1.4.0"', g, count=1)
+                  g = re.sub(r'versionName\s+"[^"]+"', 'versionName "1.4.0"', g, count=1)
+                  with open(gradle_path, "w", encoding="utf-8") as f:
+                      f.write(g)
+
+          strings_path = "android/app/src/main/res/values/strings.xml"
+          if os.path.exists(strings_path):
+              with open(strings_path, "r", encoding="utf-8") as f:
+                  s = f.read()
+              safe_xml_name = app_name.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+              s = re.sub(r'<string name="app_name">.*?</string>', f'<string name="app_name">{safe_xml_name}</string>', s, count=1)
+              s = re.sub(r'<string name="title_activity_main">.*?</string>', f'<string name="title_activity_main">{safe_xml_name}</string>', s, count=1)
+              with open(strings_path, "w", encoding="utf-8") as f:
+                  f.write(s)
+          EOF
+
+      - name: Doğrudan Kurulabilir Debug APK Derle & İsimlendir
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk "app/build/outputs/apk/debug/Kurt27-Uygulamam-ppse7o-v1.4.0-c10400.apk"
+
+      - name: APK Dosyasını Yayınla (Kurt27-Uygulamam-ppse7o-v1.4.0-c10400.apk)
+        uses: actions/upload-artifact@v4
+        with:
+          name: Kurt27-Uygulamam-ppse7o-v1.4.0-c10400-APK
+          path: android/app/build/outputs/apk/debug/Kurt27-Uygulamam-ppse7o-v1.4.0-c10400.apk
+          if-no-files-found: error
