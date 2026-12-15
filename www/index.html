@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="tr" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>MAKALE TARA PRO — Mobil Önizleme</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background: radial-gradient(circle at top, #10192d 0%, #060911 100%);
+            min-height: 100vh;
+            margin: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #f1f5f9;
+            overflow-x: hidden;
+        }
+
+        /* Masaüstünde şık mobil çerçeve, mobilde tam ekran */
+        .phone-shell {
+            width: 100%;
+            height: 100vh;
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            background: #0c1220;
+        }
+
+        @media (min-width: 640px) {
+            .phone-shell {
+                width: 412px;
+                height: 844px;
+                max-height: 94vh;
+                border-radius: 42px;
+                border: 8px solid #1e293b;
+                box-shadow: 0 25px 70px -12px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(56, 189, 248, 0.15);
+            }
+        }
+
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        @keyframes cardPopIn {
+            from {
+                opacity: 0;
+                transform: translateY(12px) scale(0.98);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+
+        .animate-result-card {
+            animation: cardPopIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        #particle-canvas {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+    <div id="phone-container" class="phone-shell">
+        <!-- Dinamik Bilimsel Ağ ve Partikül Arka Planı -->
+        <canvas id="particle-canvas"></canvas>
+
+        <!-- Üst Çentik / Durum Çubuğu (Masaüstü Önizleme Detayı) -->
+        <div class="relative z-10 px-5 pt-3 pb-1 flex items-center justify-between text-[11px] font-medium text-slate-400 select-none">
+            <span id="status-clock">20:28</span>
+            <div class="hidden sm:block w-24 h-4 bg-slate-950 rounded-full border border-slate-800"></div>
+            <div class="flex items-center gap-1.5">
+                <i data-lucide="wifi" class="w-3.5 h-3.5 text-sky-400"></i>
+                <i data-lucide="battery-charging" class="w-3.5 h-3.5 text-emerald-400"></i>
+            </div>
+        </div>
+
+        <!-- Uygulama Üst Başlığı -->
+        <header class="relative z-10 px-4 py-2.5 flex items-center justify-between bg-slate-950/70 backdrop-blur-md border-b border-slate-800/80">
+            <div>
+                <h1 class="text-sm font-extrabold tracking-wide text-sky-400 flex items-center gap-1.5">
+                    <i data-lucide="microscope" class="w-4 h-4"></i>
+                    MAKALE TARA PRO
+                </h1>
+                <p class="text-[11px] text-slate-400">Akademik Literatür &amp; Hızlı Erişim Portalı</p>
+            </div>
+            <button id="btn-exit-demo" title="Önizleme Bilgisi" class="p-2 rounded-xl bg-rose-500/10 text-rose-400 hover:bg-rose-500/20 active:scale-95 transition">
+                <i data-lucide="power" class="w-4 h-4"></i>
+            </button>
+        </header>
+
+        <!-- Bildirim Toast Alanı -->
+        <div id="app-toast" class="hidden fixed sm:absolute top-20 left-1/2 -translate-x-1/2 z-50 px-3.5 py-2 rounded-full bg-slate-800/95 border border-sky-400/40 text-xs font-medium text-sky-200 shadow-xl backdrop-blur-md whitespace-nowrap">
+            Mesaj
+        </div>
+
+        <!-- ANA SEKME İÇERİKLERİ -->
+        <main class="relative z-10 flex-1 overflow-y-auto no-scrollbar p-3.5">
+
+            <!-- SEKME 1: MAKALE TARA -->
+            <section id="tab-search" class="space-y-3">
+                <div class="p-3.5 rounded-2xl bg-slate-900/85 border border-slate-800/90 backdrop-blur-md space-y-3 shadow-lg">
+                    <div class="relative">
+                        <input
+                            id="search-keyword"
+                            type="text"
+                            value="nutrition sepsis"
+                            placeholder="Anahtar kelime girin (Örn: sepsis, nutrition...)"
+                            class="w-full bg-slate-950/80 border border-slate-700/80 focus:border-sky-400 rounded-xl pl-3.5 pr-9 py-2.5 text-xs text-slate-100 placeholder-slate-500 focus:outline-none transition"
+                        />
+                        <i data-lucide="search" class="w-4 h-4 text-sky-400 absolute right-3 top-1/2 -translate-y-1/2"></i>
+                    </div>
+
+                    <!-- Kaynak Seçim Çipleri -->
+                    <div>
+                        <p class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold mb-1.5">Kaynak Seçimi</p>
+                        <div id="source-chips" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                            <!-- JS ile doldurulacak -->
+                        </div>
+                    </div>
+
+                    <!-- Aksiyon Butonları -->
+                    <div class="grid grid-cols-2 gap-2 pt-0.5">
+                        <button id="btn-live-fetch" class="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs shadow-md shadow-sky-500/20 active:scale-[0.98] transition">
+                            <i data-lucide="radar" class="w-4 h-4"></i>
+                            <span>Canlı Özet Getir</span>
+                        </button>
+                        <button id="btn-open-browser" class="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs shadow-md shadow-emerald-500/20 active:scale-[0.98] transition">
+                            <i data-lucide="external-link" class="w-4 h-4"></i>
+                            <span>Tarayıcıda Aç</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Durum & Yükleniyor Satırı -->
+                <div class="flex items-center gap-2 px-1 text-[11px] text-slate-300">
+                    <i id="loading-spinner" data-lucide="loader-2" class="w-3.5 h-3.5 text-sky-400 animate-spin hidden"></i>
+                    <span id="search-status">PubMed Canlı API hazır. Arama yapabilirsiniz.</span>
+                </div>
+
+                <!-- Makale Sonuç Kartları -->
+                <div id="results-container" class="space-y-2.5 pb-4"></div>
+            </section>
+
+            <!-- SEKME 2: HIZLI ERİŞİM -->
+            <section id="tab-links" class="hidden space-y-2.5 pb-4">
+                <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 px-1">Kurumsal &amp; Günlük Kısayollar</h2>
+                <div id="quick-links-list" class="space-y-2.5"></div>
+            </section>
+
+            <!-- SEKME 3: GEÇMİŞ & İLETİŞİM -->
+            <section id="tab-history" class="hidden space-y-3.5 pb-4">
+                <div class="p-3.5 rounded-2xl bg-slate-900/85 border border-slate-800/90 backdrop-blur-md space-y-2.5">
+                    <h2 class="text-xs font-bold text-slate-200 flex items-center gap-1.5">
+                        <i data-lucide="share-2" class="w-3.5 h-3.5 text-sky-400"></i>
+                        Sosyal Medya &amp; Kanal Bağlantıları
+                    </h2>
+                    <div class="grid grid-cols-3 gap-2">
+                        <a href="https://www.youtube.com/channel/UCDrORcZhtyUQzzqWnjKUFiQ" target="_blank" rel="noopener noreferrer" class="flex items-center justify-center gap-1 py-2 px-2 rounded-xl bg-red-600/90 hover:bg-red-500 text-white text-xs font-semibold transition">
+                            <i data-lucide="youtube" class="w-3.5 h-3.5"></i>
+                            <span>YouTube</span>
+                        </a>
+                        <a href="https://www.instagram.com/_fikret_kurt/" target="_blank" rel="noopener noreferrer" class="flex items-center justify-center gap-1 py-2 px-2 rounded-xl bg-pink-600/90 hover:bg-pink-500 text-white text-xs font-semibold transition">
+                            <i data-lucide="instagram" class="w-3.5 h-3.5"></i>
+                            <span>Instagram</span>
+                        </a>
+                        <a href="https://www.facebook.com/belengaz2009?locale=tr_TR" target="_blank" rel="noopener noreferrer" class="flex items-center justify-center gap-1 py-2 px-2 rounded-xl bg-blue-600/90 hover:bg-blue-500 text-white text-xs font-semibold transition">
+                            <i data-lucide="facebook" class="w-3.5 h-3.5"></i>
+                            <span>Facebook</span>
+                        </a>
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-between px-1">
+                    <h2 class="text-xs font-bold text-slate-200 flex items-center gap-1.5">
+                        <i data-lucide="history" class="w-3.5 h-3.5 text-sky-400"></i>
+                        Son Arama Geçmişi
+                    </h2>
+                    <button id="btn-clear-history" class="text-[11px] font-semibold text-rose-400 hover:text-rose-300">
+                        Temizle
+                    </button>
+                </div>
+
+                <div id="history-list" class="space-y-2"></div>
+            </section>
+
+        </main>
+
+        <!-- ALT NAVİGASYON BARI (3 SEKME) -->
+        <nav class="relative z-10 grid grid-cols-3 bg-slate-950/90 backdrop-blur-xl border-t border-slate-800/90 py-1.5 px-2">
+            <button data-target="tab-search" class="nav-tab flex flex-col items-center justify-center py-1 rounded-xl text-sky-400 bg-sky-500/10 transition">
+                <i data-lucide="file-search" class="w-4 h-4 mb-0.5"></i>
+                <span class="text-[10px] font-bold">Makale Tara</span>
+            </button>
+            <button data-target="tab-links" class="nav-tab flex flex-col items-center justify-center py-1 rounded-xl text-slate-400 hover:text-slate-200 transition">
+                <i data-lucide="layout-grid" class="w-4 h-4 mb-0.5"></i>
+                <span class="text-[10px] font-semibold">Hızlı Erişim</span>
+            </button>
+            <button data-target="tab-history" class="nav-tab flex flex-col items-center justify-center py-1 rounded-xl text-slate-400 hover:text-slate-200 transition">
+                <i data-lucide="history" class="w-4 h-4 mb-0.5"></i>
+                <span class="text-[10px] font-semibold">Geçmiş &amp; İletişim</span>
+            </button>
+        </nav>
+    </div>
+
+    <script>
+        // Durum ve Veriler
+        const SOURCES = [
+            { id: 'PUBMED', active: true },
+            { id: 'DERGİPARK', active: true },
+            { id: 'GOOGLE AKADEMİK', active: true },
+            { id: 'SCİENCEDİRECT', active: false },
+            { id: 'RESEARCHGATE', active: false }
+        ];
+
+        const QUICK_LINKS = [
+            {
+                title: 'Kdz. Ereğli Devlet Hastanesi',
+                desc: 'Hastane duyuruları, nöbet ve personel portalı',
+                icon: 'hospital',
+                color: 'text-rose-400',
+                url: 'https://karadenizereglidh.saglik.gov.tr/'
+            },
+            {
+                title: 'Kastamonu Üni. SBF',
+                desc: 'Sağlık Bilimleri Fakültesi akademik duyurular',
+                icon: 'graduation-cap',
+                color: 'text-sky-400',
+                url: 'https://sbf.kastamonu.edu.tr/'
+            },
+            {
+                title: 'e-Devlet Kapısı',
+                desc: 'Resmi işlemler, belgeler ve kamu hizmetleri',
+                icon: 'shield-check',
+                color: 'text-red-400',
+                url: 'https://www.turkiye.gov.tr/'
+            },
+            {
+                title: 'Teknoloji & Yapay Zeka',
+                desc: 'ShiftDelete AI ve güncel teknoloji haberleri',
+                icon: 'cpu',
+                color: 'text-purple-400',
+                url: 'https://shiftdelete.net/yapay-zeka'
+            },
+            {
+                title: 'Epey Samsung Karşılaştırma',
+                desc: 'Güncel Samsung akıllı telefon özellikleri ve fiyatları',
+                icon: 'smartphone',
+                color: 'text-emerald-400',
+                url: 'https://www.epey.com/akilli-telefonlar/e/YToyOntzOjU6Im1hcmthIjthOjE6e2k6MDtzOjE6IjEiO31zOjQ6Im96ZWwiO2E6MTp7aTowO3M6Nzoic2F0aXN0YSI7fX1fTjs=/'
+            }
+        ];
+
+        let searchHistory = [
+            { keyword: 'malnütrisyon', time: '19:42' },
+            { keyword: 'sepsis', time: '18:15' }
+        ];
+
+        function showToast(message) {
+            const toastEl = document.getElementById('app-toast');
+            toastEl.textContent = message;
+            toastEl.classList.remove('hidden');
+            clearTimeout(window.__toastTimer);
+            window.__toastTimer = setTimeout(() => {
+                toastEl.classList.add('hidden');
+            }, 2500);
+        }
+
+        function updateClock() {
+            const now = new Date();
+            document.getElementById('status-clock').textContent = now.toLocaleTimeString('tr-TR', {
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+        }
+
+        // 1. Arka Plan Partikül ve Bağlantı Çizgileri Animasyonu
+        function initParticleCanvas() {
+            const canvas = document.getElementById('particle-canvas');
+            const container = document.getElementById('phone-container');
+            const ctx = canvas.getContext('2d');
+            let particles = [];
+
+            function resize() {
+                canvas.width = container.clientWidth;
+                canvas.height = container.clientHeight;
+                if (particles.length === 0) {
+                    for (let i = 0; i < 18; i++) {
+                        particles.push({
+                            x: Math.random() * canvas.width,
+                            y: Math.random() * canvas.height,
+                            vx: (Math.random() - 0.5) * 0.7,
+                            vy: (Math.random() - 0.5) * 0.7,
+                            r: Math.random() * 2.5 + 1.5,
+                            alpha: Math.random() * 0.35 + 0.15
+                        });
+                    }
+                }
+            }
+
+            resize();
+            window.addEventListener('resize', resize);
+
+            function draw() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                for (let i = 0; i < particles.length; i++) {
+                    const p = particles[i];
+                    p.x += p.vx;
+                    p.y += p.vy;
+
+                    if (p.x < 0 || p.x > canvas.width) p.vx *= -1;
+                    if (p.y < 0 || p.y > canvas.height) p.vy *= -1;
+
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+                    ctx.fillStyle = `rgba(56, 189, 248, ${p.alpha})`;
+                    ctx.fill();
+
+                    for (let j = i + 1; j < particles.length; j++) {
+                        const p2 = particles[j];
+                        const dist = Math.hypot(p.x - p2.x, p.y - p2.y);
+                        if (dist < 110) {
+                            ctx.beginPath();
+                            ctx.moveTo(p.x, p.y);
+                            ctx.lineTo(p2.x, p2.y);
+                            ctx.strokeStyle = `rgba(56, 189, 248, ${(1 - dist / 110) * 0.18})`;
+                            ctx.lineWidth = 1;
+                            ctx.stroke();
+                        }
+                    }
+                }
+                requestAnimationFrame(draw);
+            }
+            draw();
+        }
+
+        // 2. Kaynak Çipleri
+        function renderChips() {
+            const container = document.getElementById('source-chips');
+            container.innerHTML = SOURCES.map((src, idx) => `
+                <button
+                    data-idx="${idx}"
+                    class="chip-btn px-2.5 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap border transition ${
+                        src.active
+                            ? 'bg-sky-500/20 text-sky-300 border-sky-400/50'
+                            : 'bg-slate-800/80 text-slate-400 border-slate-700/70'
+                    }"
+                >
+                    ${src.active ? '✓ ' : ''}${src.id}
+                </button>
+            `).join('');
+
+            container.querySelectorAll('.chip-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const i = Number(btn.dataset.idx);
+                    SOURCES[i].active = !SOURCES[i].active;
+                    renderChips();
+                });
+            });
+        }
+
+        // 3. Hızlı Erişim Kartları
+        function renderQuickLinks() {
+            const container = document.getElementById('quick-links-list');
+            container.innerHTML = QUICK_LINKS.map(item => `
+                <a
+                    href="${item.url}"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="flex items-center gap-3 p-3 rounded-2xl bg-slate-900/85 hover:bg-slate-850 border border-slate-800/90 hover:border-sky-400/40 backdrop-blur-md transition active:scale-[0.99]"
+                >
+                    <div class="w-10 h-10 rounded-xl bg-slate-950/90 border border-slate-800 flex items-center justify-center shrink-0 ${item.color}">
+                        <i data-lucide="${item.icon}" class="w-5 h-5"></i>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <p class="text-xs font-bold text-slate-100 truncate">${item.title}</p>
+                        <p class="text-[11px] text-slate-400 truncate">${item.desc}</p>
+                    </div>
+                    <i data-lucide="chevron-right" class="w-4 h-4 text-slate-500 shrink-0"></i>
+                </a>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        // 4. Arama Geçmişi
+        function addHistory(keyword) {
+            const now = new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+            searchHistory.unshift({ keyword, time: now });
+            searchHistory = searchHistory.slice(0, 12);
+            renderHistory();
+        }
+
+        function renderHistory() {
+            const container = document.getElementById('history-list');
+            if (searchHistory.length === 0) {
+                container.innerHTML = `<p class="text-xs text-slate-500 text-center py-6">Henüz arama kaydı bulunmuyor.</p>`;
+                return;
+            }
+            container.innerHTML = searchHistory.map((item, idx) => `
+                <button
+                    data-hist-idx="${idx}"
+                    class="hist-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-slate-900/85 hover:bg-slate-800 border border-slate-800/80 text-left transition"
+                >
+                    <span class="text-xs font-medium text-slate-200 truncate">🔍 ${item.keyword}</span>
+                    <span class="text-[11px] font-mono text-slate-400 ml-2">${item.time}</span>
+                </button>
+            `).join('');
+
+            container.querySelectorAll('.hist-item').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const entry = searchHistory[Number(btn.dataset.histIdx)];
+                    document.getElementById('search-keyword').value = entry.keyword;
+                    switchTab('tab-search');
+                    fetchPubMedArticles();
+                });
+            });
+        }
+
+        // 5. Canlı PubMed API Araması
+        async function fetchPubMedArticles() {
+            const inputEl = document.getElementById('search-keyword');
+            const keyword = inputEl.value.trim();
+            if (!keyword) {
+                showToast('Lütfen bir arama kelimesi girin!');
+                return;
+            }
+
+            addHistory(keyword);
+
+            const spinner = document.getElementById('loading-spinner');
+            const statusEl = document.getElementById('search-status');
+            const resultsEl = document.getElementById('results-container');
+
+            spinner.classList.remove('hidden');
+            statusEl.textContent = `'${keyword}' için PubMed taranıyor...`;
+            resultsEl.innerHTML = '';
+
+            try {
+                const encoded = encodeURIComponent(keyword);
+                const searchUrl = `https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?db=pubmed&term=${encoded}&retmode=json&retmax=5&sort=relevance`;
+                const searchRes = await fetch(searchUrl);
+                const searchData = await searchRes.json();
+                const idList = searchData?.esearchresult?.idlist || [];
+
+                if (idList.length === 0) {
+                    spinner.classList.add('hidden');
+                    statusEl.textContent = 'Canlı makale bulunamadı. Tarayıcıda aramayı deneyin.';
+                    return;
+                }
+
+                const sumUrl = `https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi?db=pubmed&id=${idList.join(',')}&retmode=json`;
+                const sumRes = await fetch(sumUrl);
+                const sumData = await sumRes.json();
+                const resultMap = sumData?.result || {};
+
+                spinner.classList.add('hidden');
+                statusEl.textContent = `PubMed üzerinden ${idList.length} güncel makale listelendi:`;
+
+                resultsEl.innerHTML = idList.map((pmid, index) => {
+                    const art = resultMap[pmid] || {};
+                    const title = (art.title || 'Başlık bulunamadı').replace(/\.$/, '');
+                    const source = art.source || 'PubMed';
+                    const pubdate = art.pubdate || '';
+                    const firstAuthor = art.authors?.[0]?.name || 'Yazar belirtilmemiş';
+                    const url = `https://pubmed.ncbi.nlm.nih.gov/${pmid}/`;
+
+                    return `
+                        <a
+                            href="${url}"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            style="animation-delay: ${index * 70}ms"
+                            class="animate-result-card opacity-0 block p-3.5 rounded-2xl bg-slate-900/90 hover:bg-slate-850 border border-slate-800/90 hover:border-sky-400/40 transition"
+                        >
+                            <p class="text-xs font-bold text-slate-100 leading-snug mb-1.5">${title}</p>
+                            <div class="flex items-center justify-between text-[10px] text-sky-400 font-medium">
+                                <span class="truncate">${source} • ${pubdate} • ${firstAuthor}</span>
+                                <i data-lucide="arrow-up-right" class="w-3.5 h-3.5 shrink-0 ml-1"></i>
+                            </div>
+                        </a>
+                    `;
+                }).join('');
+
+                lucide.createIcons();
+            } catch (err) {
+                spinner.classList.add('hidden');
+                statusEl.textContent = 'Bağlantı hatası oluştu. "Tarayıcıda Aç" butonunu kullanabilirsiniz.';
+                showToast('PubMed API yanıt vermedi');
+            }
+        }
+
+        function openSelectedSourcesInBrowser() {
+            const keyword = document.getElementById('search-keyword').value.trim();
+            if (!keyword) {
+                showToast('Lütfen önce bir arama kelimesi girin!');
+                return;
+            }
+            addHistory(keyword);
+            const q = encodeURIComponent(keyword);
+            const urlMap = {
+                'PUBMED': `https://pubmed.ncbi.nlm.nih.gov/?term=${q}&filter=datesearch.y_5`,
+                'DERGİPARK': `https://dergipark.org.tr/tr/search?q=${q}&section=articles`,
+                'GOOGLE AKADEMİK': `https://scholar.google.com/scholar?hl=tr&as_sdt=0%2C5&q=${q}&btnG=`,
+                'SCİENCEDİRECT': `https://www.sciencedirect.com/search?qs=${q}`,
+                'RESEARCHGATE': `https://www.researchgate.net/search.Search.html?query=${q}&type=publication`
+            };
+
+            const activeList = SOURCES.filter(s => s.active);
+            if (activeList.length === 0) {
+                showToast('En az bir kaynak seçin!');
+                return;
+            }
+
+            // Pop-up engelleyicilere takılmamak için ilkini yeni sekmede aç, diğerlerini bildir
+            activeList.forEach((src, i) => {
+                if (i === 0) {
+                    window.open(urlMap[src.id], '_blank', 'noopener,noreferrer');
+                }
+            });
+            showToast(`${activeList.map(s => s.id).join(', ')} hazırlandı`);
+        }
+
+        // Sekme Geçişi
+        function switchTab(targetId) {
+            ['tab-search', 'tab-links', 'tab-history'].forEach(id => {
+                document.getElementById(id).classList.toggle('hidden', id !== targetId);
+            });
+            document.querySelectorAll('.nav-tab').forEach(btn => {
+                const isActive = btn.dataset.target === targetId;
+                btn.classList.toggle('text-sky-400', isActive);
+                btn.classList.toggle('bg-sky-500/10', isActive);
+                btn.classList.toggle('text-slate-400', !isActive);
+            });
+        }
+
+        // Başlatma
+        window.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            updateClock();
+            setInterval(updateClock, 30000);
+            initParticleCanvas();
+            renderChips();
+            renderQuickLinks();
+            renderHistory();
+
+            document.querySelectorAll('.nav-tab').forEach(btn => {
+                btn.addEventListener('click', () => switchTab(btn.dataset.target));
+            });
+
+            document.getElementById('btn-live-fetch').addEventListener('click', fetchPubMedArticles);
+            document.getElementById('btn-open-browser').addEventListener('click', openSelectedSourcesInBrowser);
+            document.getElementById('search-keyword').addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') fetchPubMedArticles();
+            });
+
+            document.getElementById('btn-clear-history').addEventListener('click', () => {
+                searchHistory = [];
+                renderHistory();
+                showToast('Arama geçmişi temizlendi');
+            });
+
+            document.getElementById('btn-exit-demo').addEventListener('click', () => {
+                showToast('MAKALE TARA PRO — KivyMD Mobil Önizleme Aktif');
+            });
+
+            // İlk açılışta örnek arama sonuçlarını getir
+            fetchPubMedArticles();
+        });
+    </script>
+</body>
+</html>
